@@ -1,16 +1,28 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "TS808.h"
 
 #if (MSVC)
 #include "ipps.h"
 #endif
 
-class PluginProcessor : public juce::AudioProcessor
+struct ChainSettings
+{
+    bool enabled{ true };
+    float inputGain{ 1.0f };
+    float drive{ 0.0001f };
+    float tone{ 0.5f };
+    float level{ 0.9999f };
+};
+
+ChainSettings getChainSettings(juce::AudioProcessorValueTreeState& apvts);
+
+class PipeCleanerAudioProcessor : public juce::AudioProcessor
 {
 public:
-    PluginProcessor();
-    ~PluginProcessor() override;
+    PipeCleanerAudioProcessor();
+    ~PipeCleanerAudioProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -38,6 +50,26 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    juce::AudioProcessorValueTreeState apvts
+    {
+        *this, nullptr, "Parameters", createParameterLayout()
+    };
+
 private:
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
+    using Gain = juce::dsp::Gain<float>;
+    using TS808 = TS808<float>;
+    using Chain = juce::dsp::ProcessorChain<Gain, TS808>;
+    Chain chain;
+
+    enum ChainPositions
+    {
+        POS_InLevel,
+        POS_TS808,
+    };
+
+    void processAudio();
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PipeCleanerAudioProcessor)
 };
